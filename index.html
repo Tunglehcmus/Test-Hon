@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Báo Giá Màn Hình — GEARVN</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<style>
+  body { font-family: 'Inter', system-ui, sans-serif; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:9999px; font-size:11px; font-weight:600; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <header class="bg-red-600 text-white shadow">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-bold">Báo Giá Màn Hình</h1>
+        <p class="text-xs text-red-100">GEARVN — Mua hàng Màn Hình</p>
+      </div>
+      <div class="text-sm text-right">
+        <div><span id="count" class="font-bold">0</span> / <span id="total">0</span> sản phẩm</div>
+        <div class="text-xs text-red-100" id="last-updated"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Filters -->
+    <div class="bg-white rounded-lg shadow p-4 mb-4 grid grid-cols-1 md:grid-cols-6 gap-3">
+      <input id="q" type="text" placeholder="Tìm theo tên / mã SP..." class="md:col-span-2 border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+      <select id="brand" class="border rounded px-3 py-2 text-sm"><option value="">Tất cả hãng</option></select>
+      <select id="size" class="border rounded px-3 py-2 text-sm"><option value="">Tất cả size</option></select>
+      <select id="hz" class="border rounded px-3 py-2 text-sm"><option value="">Tất cả Hz</option></select>
+      <select id="segment" class="border rounded px-3 py-2 text-sm"><option value="">Tất cả phân khúc</option></select>
+    </div>
+
+    <!-- Table -->
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+      <div class="overflow-x-auto max-h-[75vh]">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-100 sticky top-0 z-10">
+            <tr class="text-left text-xs uppercase text-slate-600">
+              <th class="px-3 py-2">Hãng</th>
+              <th class="px-3 py-2">Mã SP</th>
+              <th class="px-3 py-2 min-w-[280px]">Tên sản phẩm</th>
+              <th class="px-3 py-2">Size</th>
+              <th class="px-3 py-2">Hz</th>
+              <th class="px-3 py-2">Res</th>
+              <th class="px-3 py-2 text-right">Giá lẻ</th>
+              <th class="px-3 py-2 text-right">Giá nhập</th>
+              <th class="px-3 py-2 text-right">LN</th>
+              <th class="px-3 py-2 text-right">%LN</th>
+              <th class="px-3 py-2">Phân khúc</th>
+              <th class="px-3 py-2">NPP</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+<script>
+const CSV_URL = 'data.csv';
+let rows = [];
+
+const $ = (id) => document.getElementById(id);
+const fmt = (s) => (s || '').toString().trim();
+const fmtVND = (s) => { const n = parseInt(String(s).replace(/[^\d]/g,'')); return isNaN(n) ? '-' : n.toLocaleString('vi-VN'); };
+
+const segColor = (s) => {
+  if (!s) return 'bg-slate-100 text-slate-700';
+  if (s.startsWith('GAME')) return 'bg-red-100 text-red-700';
+  if (s === 'DH') return 'bg-purple-100 text-purple-700';
+  if (s.startsWith('PT')) return 'bg-blue-100 text-blue-700';
+  return 'bg-slate-100 text-slate-700';
+};
+
+const lnColor = (pct) => {
+  const n = parseFloat(String(pct).replace('%',''));
+  if (isNaN(n)) return 'text-slate-500';
+  if (n < 5) return 'text-red-600 font-semibold';
+  if (n < 10) return 'text-amber-600';
+  return 'text-emerald-600 font-semibold';
+};
+
+function uniq(arr) { return [...new Set(arr.filter(Boolean))].sort(); }
+
+function fillSelect(el, values) {
+  values.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v; opt.textContent = v;
+    el.appendChild(opt);
+  });
+}
+
+function render() {
+  const q = $('q').value.toLowerCase().trim();
+  const fBrand = $('brand').value;
+  const fSize = $('size').value;
+  const fHz = $('hz').value;
+  const fSeg = $('segment').value;
+
+  const filtered = rows.filter(r => {
+    if (fBrand && r.brand !== fBrand) return false;
+    if (fSize && r.size !== fSize) return false;
+    if (fHz && r.hz !== fHz) return false;
+    if (fSeg && r.segment !== fSeg) return false;
+    if (q && !(`${r.code} ${r.name} ${r.shortName}`.toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  $('count').textContent = filtered.length;
+
+  const tbody = $('tbody');
+  tbody.innerHTML = filtered.map(r => `
+    <tr class="border-t hover:bg-slate-50">
+      <td class="px-3 py-2 font-medium">${r.brand}</td>
+      <td class="px-3 py-2 text-xs text-slate-500">${r.code}</td>
+      <td class="px-3 py-2">${r.name}</td>
+      <td class="px-3 py-2">${r.size}</td>
+      <td class="px-3 py-2">${r.hz}</td>
+      <td class="px-3 py-2">${r.res}</td>
+      <td class="px-3 py-2 text-right">${fmtVND(r.retail)}</td>
+      <td class="px-3 py-2 text-right text-slate-500">${fmtVND(r.cost)}</td>
+      <td class="px-3 py-2 text-right">${fmtVND(r.profit)}</td>
+      <td class="px-3 py-2 text-right ${lnColor(r.profitPct)}">${r.profitPct || '-'}</td>
+      <td class="px-3 py-2"><span class="badge ${segColor(r.segment)}">${r.segment || '-'}</span></td>
+      <td class="px-3 py-2 text-xs text-slate-500">${r.npp || '-'}</td>
+    </tr>
+  `).join('');
+}
+
+Papa.parse(CSV_URL, {
+  download: true,
+  header: true,
+  skipEmptyLines: true,
+  complete: (res) => {
+    rows = res.data
+      .filter(r => r['Mã SP'] && fmt(r['Mã SP']))
+      .map(r => ({
+        size: fmt(r['Kích Thước']),
+        hz: fmt(r['Tần số quét']),
+        res: fmt(r['Độ Phân Giải']),
+        brand: fmt(r['Hãng']),
+        code: fmt(r['Mã SP']),
+        name: fmt(r['TÊN SẢN PHẨM']),
+        shortName: fmt(r['Tên rút gọn']),
+        retail: fmt(r['GIÁ BÁN LẺ']),
+        cost: fmt(r['GIÁ NHẬP']),
+        program: fmt(r['Giá chương trình']),
+        discount: fmt(r['%giảm giá']),
+        profit: fmt(r['LN còn lại']),
+        profitPct: fmt(r['%LN']),
+        npp: fmt(r['TT NPP']),
+        segment: fmt(r['Phân Khúc']),
+      }));
+
+    $('total').textContent = rows.length;
+    fillSelect($('brand'), uniq(rows.map(r => r.brand)));
+    fillSelect($('size'), uniq(rows.map(r => r.size)));
+    fillSelect($('hz'), uniq(rows.map(r => r.hz)));
+    fillSelect($('segment'), uniq(rows.map(r => r.segment)));
+
+    ['q','brand','size','hz','segment'].forEach(id => $(id).addEventListener('input', render));
+    render();
+    $('last-updated').textContent = 'Cập nhật: ' + new Date().toLocaleDateString('vi-VN');
+  },
+  error: (err) => {
+    $('tbody').innerHTML = `<tr><td colspan="12" class="px-3 py-6 text-center text-red-600">Lỗi load CSV: ${err.message}</td></tr>`;
+  }
+});
+</script>
+</body>
+</html>

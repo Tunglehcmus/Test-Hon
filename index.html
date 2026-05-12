@@ -48,9 +48,6 @@
               <th class="px-3 py-2">Hãng</th>
               <th class="px-3 py-2">Mã SP</th>
               <th class="px-3 py-2 min-w-[280px]">Tên sản phẩm</th>
-              <th class="px-3 py-2">Size</th>
-              <th class="px-3 py-2">Hz</th>
-              <th class="px-3 py-2">Res</th>
               <th class="px-3 py-2 text-right">Giá lẻ</th>
               <th class="px-3 py-2 text-right">Giá nhập</th>
               <th class="px-3 py-2 text-right">LN</th>
@@ -125,9 +122,6 @@ function render() {
       <td class="px-3 py-2 font-medium">${r.brand}</td>
       <td class="px-3 py-2 text-xs text-slate-500">${r.code}</td>
       <td class="px-3 py-2">${r.name}</td>
-      <td class="px-3 py-2">${r.size}</td>
-      <td class="px-3 py-2">${r.hz}</td>
-      <td class="px-3 py-2">${r.res}</td>
       <td class="px-3 py-2 text-right">${fmtVND(r.retail)}</td>
       <td class="px-3 py-2 text-right text-slate-500">${fmtVND(r.cost)}</td>
       <td class="px-3 py-2 text-right">${fmtVND(r.profit)}</td>
@@ -175,7 +169,7 @@ Papa.parse(CSV_URL, {
     $('last-updated').textContent = 'Cập nhật: ' + new Date().toLocaleDateString('vi-VN');
   },
   error: (err) => {
-    $('tbody').innerHTML = `<tr><td colspan="12" class="px-3 py-6 text-center text-red-600">Lỗi load CSV: ${err.message}</td></tr>`;
+    $('tbody').innerHTML = `<tr><td colspan="9" class="px-3 py-6 text-center text-red-600">Lỗi load CSV: ${err.message}</td></tr>`;
   }
 });
 </script>

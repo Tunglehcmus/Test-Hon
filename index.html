@@ -33,6 +33,10 @@
       <select id="size" class="border rounded px-3 py-2 text-sm"><option value="">Tất cả size</option></select>
       <select id="hz" class="border rounded px-3 py-2 text-sm"><option value="">Tất cả Hz</option></select>
       <select id="segment" class="border rounded px-3 py-2 text-sm"><option value="">Tất cả phân khúc</option></select>
+      <label class="flex items-center gap-2 text-sm border rounded px-3 py-2 cursor-pointer hover:bg-slate-50 md:col-span-6">
+        <input id="oled" type="checkbox" class="w-4 h-4 accent-red-600" />
+        <span>Chỉ hiển thị màn hình <strong class="text-red-600">OLED</strong></span>
+      </label>
     </div>
 
     <!-- Table -->
@@ -101,12 +105,14 @@ function render() {
   const fSize = $('size').value;
   const fHz = $('hz').value;
   const fSeg = $('segment').value;
+  const fOled = $('oled').checked;
 
   const filtered = rows.filter(r => {
     if (fBrand && r.brand !== fBrand) return false;
     if (fSize && r.size !== fSize) return false;
     if (fHz && r.hz !== fHz) return false;
     if (fSeg && r.segment !== fSeg) return false;
+    if (fOled && !`${r.name} ${r.shortName}`.toLowerCase().includes('oled')) return false;
     if (q && !(`${r.code} ${r.name} ${r.shortName}`.toLowerCase().includes(q))) return false;
     return true;
   });
@@ -163,7 +169,8 @@ Papa.parse(CSV_URL, {
     fillSelect($('hz'), uniq(rows.map(r => r.hz)));
     fillSelect($('segment'), uniq(rows.map(r => r.segment)));
 
-    ['q','brand','size','hz','segment'].forEach(id => $(id).addEventListener('input', render));
+    ['q','brand','size','hz','segment','oled'].forEach(id => $(id).addEventListener('input', render));
+    $('oled').addEventListener('change', render);
     render();
     $('last-updated').textContent = 'Cập nhật: ' + new Date().toLocaleDateString('vi-VN');
   },
